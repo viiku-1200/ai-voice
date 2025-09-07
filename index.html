@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wellness Wave - AI Health Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: url('https://placehold.co/1200x800/E0F2F1/FFFFFF?text=') no-repeat center center fixed;
+            background-size: cover;
+        }
+        .backdrop-blur-xl {
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+            70% { box-shadow: 0 0 0 25px rgba(220, 38, 38, 0); }
+        }
+        .listening-pulse {
+            animation: pulse 2s infinite;
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #10B981;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .hidden { display: none; }
+        .lang-btn-active {
+            background-color: #10B981;
+            color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .suggestion-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            flex-direction: column;
+            width: 150px;
+            flex-shrink: 0;
+            padding: 1rem;
+            background-color: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 1px solid rgba(209, 213, 219, 0.5);
+            transition: all 0.2s ease-in-out;
+        }
+        .carousel-container {
+            overflow-x: auto;
+            display: flex;
+            gap: 1rem;
+            padding-bottom: 1rem;
+            -webkit-overflow-scrolling: touch;
+        }
+        .carousel-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        .carousel-container::-webkit-scrollbar-thumb {
+            background-color: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        .carousel-container::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-md mx-auto bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden">
+        <div class="p-8 space-y-6">
+            <!-- Header -->
+            <div class="text-center relative">
+                <h1 class="text-3xl font-extrabold text-gray-800 flex items-center justify-center">
+                    <svg class="w-8 h-8 mr-2 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    Wellness Wave
+                </h1>
+                <button id="cartButton" class="absolute top-0 right-0 p-2 text-gray-600 hover:text-green-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.182 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    <span id="cartCount" class="absolute top-1 right-1 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center hidden">0</span>
+                </button>
+            </div>
+
+            <!-- Main App Screen -->
+            <div id="appScreen" class="space-y-6">
+                <!-- Language Selector -->
+                <div class="relative">
+                    <div class="flex justify-center bg-gray-200/70 rounded-xl p-1">
+                        <button id="langEn" class="lang-btn lang-btn-active w-1/3 py-2 text-sm font-semibold rounded-lg transition-colors">English</button>
+                        <button id="langHi" class="lang-btn w-1/3 py-2 text-sm font-semibold rounded-lg transition-colors">हिन्दी</button>
+                        <button id="moreLangBtn" class="lang-btn w-1/3 py-2 text-sm font-semibold rounded-lg transition-colors flex items-center justify-center">
+                            More
+                            <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                    </div>
+                    <!-- Dropdown Menu -->
+                    <div id="langDropdown" class="hidden absolute top-full mt-2 w-48 bg-white rounded-xl shadow-lg z-10 right-0 fade-in">
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-t-xl" data-lang="es-ES">Español</a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="fr-FR">Français</a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" data-lang="de-DE">Deutsch</a>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-b-xl" data-lang="ja-JP">日本語</a>
+                    </div>
+                </div>
+
+                <!-- Input Section -->
+                <div id="inputSection" class="space-y-4">
+                    <!-- Voice Input Section -->
+                    <div id="voiceInputSection" class="flex flex-col items-center justify-center space-y-4 pt-4">
+                        <p class="font-bold text-gray-700">Speak your symptoms:</p>
+                        <button id="micButton" class="w-28 h-28 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg transition-transform transform hover:scale-105 focus:outline-none">
+                             <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" viewBox="0 0 20 20" fill="currentColor"><path d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm5 10.12V16a1 1 0 11-2 0v-1.88A5.002 5.002 0 015 9V8a1 1 0 112 0v1a3 3 0 006 0V8a1 1 0 112 0v1a5.002 5.002 0 01-5 5.12z" /></svg>
+                        </button>
+                    </div>
+
+                    <!-- Text Input Section -->
+                    <div id="textInputSection" class="space-y-4">
+                        <p class="font-bold text-gray-700">Or type your symptoms:</p>
+                        <textarea id="symptomsInput" class="w-full p-4 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 resize-none" rows="3" placeholder="e.g., I have a sore throat, a mild headache, and a stuffy nose..."></textarea>
+                        <button id="submitSymptomsBtn" class="w-full bg-green-500 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:bg-green-600 transition-colors focus:outline-none disabled:bg-gray-300 disabled:cursor-not-allowed">
+                            Submit
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Status and Results -->
+                <div class="space-y-4">
+                    <p id="status" class="text-gray-600 font-medium h-6 text-center">Tap the mic or type to start</p>
+                    <div id="loader" class="spinner mx-auto hidden"></div>
+                    <div id="symptomsDisplayContainer" class="bg-gray-50/50 rounded-lg p-3 hidden">
+                        <h2 class="font-semibold text-gray-700 text-sm">Your Symptoms:</h2>
+                        <p id="symptomsDisplay" class="text-gray-600 italic min-h-[20px]">...</p>
+                    </div>
+                    <div id="result" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Modal -->
+    <div id="cartModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden fade-in">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+            <h2 class="text-2xl font-bold text-center text-gray-800">Your Cart</h2>
+            <div id="cartItems" class="bg-gray-50 p-3 rounded-lg max-h-60 overflow-y-auto">
+                <p class="text-gray-500 text-center" id="emptyCartMessage">Your cart is empty.</p>
+                <ul class="list-disc list-inside text-gray-600 space-y-2 hidden"></ul>
+            </div>
+            <button id="checkoutButton" class="w-full bg-green-500 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:bg-green-600 transition-colors focus:outline-none disabled:bg-gray-300 disabled:cursor-not-allowed" disabled>
+                Checkout
+            </button>
+            <button id="closeCartBtn" class="w-full bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-xl hover:bg-gray-300">Close</button>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div id="paymentModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden fade-in">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+            <h2 class="text-2xl font-bold text-center text-gray-800">Payment</h2>
+            <p class="text-gray-600 text-center">Simulating a secure payment.</p>
+            <div class="space-y-2">
+                <label for="cardNumber" class="font-semibold text-gray-700">Card Number</label>
+                <input type="text" id="cardNumber" class="w-full p-2 border border-gray-300 rounded-lg" value="**** **** **** 4242">
+            </div>
+            <div class="space-y-2">
+                <label for="cvv" class="font-semibold text-gray-700">CVV</label>
+                <input type="text" id="cvv" class="w-full p-2 border border-gray-300 rounded-lg" value="123">
+            </div>
+            <button id="confirmPaymentBtn" class="w-full bg-green-500 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:bg-green-600 transition-colors focus:outline-none">
+                Pay Now
+            </button>
+        </div>
+    </div>
+
+    <!-- Delivery Modal -->
+    <div id="deliveryModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden fade-in">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+            <!-- Modal Content will be injected here -->
+        </div>
+    </div>
+
+    <script>
+        // DOM Element References
+        const appScreen = document.getElementById('appScreen');
+        const micButton = document.getElementById('micButton');
+        const statusEl = document.getElementById('status');
+        const symptomsDisplay = document.getElementById('symptomsDisplay');
+        const symptomsDisplayContainer = document.getElementById('symptomsDisplayContainer');
+        const resultEl = document.getElementById('result');
+        const loader = document.getElementById('loader');
+        const langEnBtn = document.getElementById('langEn');
+        const langHiBtn = document.getElementById('langHi');
+        const moreLangBtn = document.getElementById('moreLangBtn');
+        const langDropdown = document.getElementById('langDropdown');
+        const symptomsInput = document.getElementById('symptomsInput');
+        const submitSymptomsBtn = document.getElementById('submitSymptomsBtn');
+        const cartButton = document.getElementById('cartButton');
+        const cartCount = document.getElementById('cartCount');
+        const cartModal = document.getElementById('cartModal');
+        const cartItemsList = cartModal.querySelector('ul');
+        const emptyCartMessage = document.getElementById('emptyCartMessage');
+        const closeCartBtn = document.getElementById('closeCartBtn');
+        const checkoutButton = document.getElementById('checkoutButton');
+        const paymentModal = document.getElementById('paymentModal');
+        const confirmPaymentBtn = document.getElementById('confirmPaymentBtn');
+        const deliveryModal = document.getElementById('deliveryModal');
+
+        // State variables
+        let lastSymptoms = '';
+        let currentLanguage = 'en-US', voices = [], currentVoice = null;
+        const cart = new Map(); // Using a Map to store items with unique IDs
+        const maxRetries = 3; 
+        const initialDelay = 1000;
+        let lastSuggestions = [];
+        
+        // --- App Initialization on load ---
+        window.addEventListener('load', () => {
+            getGeneralSuggestionsForShopping();
+        });
+
+        // --- Language and Voice Setup ---
+        function loadVoices() {
+            voices = window.speechSynthesis.getVoices();
+            currentVoice = voices.find(v => v.lang === currentLanguage) || voices.find(v => v.lang.startsWith(currentLanguage.split('-')[0]));
+        }
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+        loadVoices();
+
+        langEnBtn.addEventListener('click', () => setLanguage('en-US'));
+        langHiBtn.addEventListener('click', () => setLanguage('hi-IN'));
+        moreLangBtn.addEventListener('click', () => langDropdown.classList.toggle('hidden'));
+        
+        langDropdown.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (e.target.dataset.lang) {
+                setLanguage(e.target.dataset.lang);
+                langDropdown.classList.add('hidden');
+            }
+        });
+
+        function setLanguage(lang) {
+            currentLanguage = lang;
+            loadVoices();
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('lang-btn-active'));
+            if (lang === 'en-US') {
+                langEnBtn.classList.add('lang-btn-active');
+            } else if (lang === 'hi-IN') {
+                langHiBtn.classList.add('lang-btn-active');
+            } else {
+                moreLangBtn.classList.add('lang-btn-active');
+            }
+            statusEl.textContent = 'Tap the mic or type to start';
+            symptomsDisplay.textContent = '...';
+            symptomsInput.value = '';
+            resultEl.innerHTML = '';
+            cart.clear();
+            updateCartUI();
+        }
+
+        // --- Speech Recognition ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            let isListening = false, finalTranscript = '';
+
+            recognition.onstart = () => {
+                isListening = true;
+                statusEl.textContent = 'Listening...';
+                micButton.classList.add('listening-pulse', 'bg-red-600');
+                symptomsInput.disabled = true;
+                submitSymptomsBtn.disabled = true;
+            };
+            recognition.onend = () => {
+                isListening = false;
+                statusEl.textContent = 'Processing...';
+                micButton.classList.remove('listening-pulse', 'bg-red-600');
+                symptomsInput.disabled = false;
+                submitSymptomsBtn.disabled = false;
+                if (finalTranscript) {
+                    lastSymptoms = finalTranscript;
+                    symptomsInput.value = finalTranscript;
+                    symptomsDisplayContainer.classList.remove('hidden');
+                    getWellnessSuggestionsFromGemini(lastSymptoms);
+                } else {
+                    statusEl.textContent = 'No speech detected. Tap to try again.';
+                    micButton.disabled = false;
+                }
+            };
+            recognition.onresult = (event) => {
+                let interim = '';
+                finalTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+                    else interim += event.results[i][0].transcript;
+                }
+                symptomsDisplay.textContent = finalTranscript + interim;
+            };
+            recognition.onerror = (e) => { 
+                if (e.error === 'not-allowed') {
+                    statusEl.textContent = 'Microphone access denied. Please allow it in your browser settings.';
+                } else {
+                    statusEl.textContent = `Error: ${e.error}`;
+                }
+                console.error('Speech recognition error:', e.error);
+                micButton.disabled = false;
+                symptomsInput.disabled = false;
+                submitSymptomsBtn.disabled = false;
+            };
+            
+            micButton.addEventListener('click', () => {
+                if (isListening) {
+                    recognition.stop();
+                } else {
+                    finalTranscript = '';
+                    symptomsDisplay.textContent = '...';
+                    symptomsInput.value = '';
+                    resultEl.innerHTML = '';
+                    recognition.lang = currentLanguage;
+                    recognition.start();
+                }
+            });
+        } else {
+            statusEl.textContent = "Voice recognition not supported. Please use text input.";
+            micButton.disabled = true;
+        }
+
+        // --- Text Input Handler ---
+        submitSymptomsBtn.addEventListener('click', () => {
+            const symptoms = symptomsInput.value.trim();
+            if (symptoms) {
+                lastSymptoms = symptoms;
+                symptomsDisplay.textContent = symptoms;
+                symptomsDisplayContainer.classList.remove('hidden');
+                getWellnessSuggestionsFromGemini(lastSymptoms);
+            } else {
+                statusEl.textContent = 'Please enter your symptoms.';
+            }
+        });
+
+        // --- Gemini API Integration with Exponential Backoff ---
+        async function callGeminiAPI(payload, retries = 0) {
+            const apiKey = "AIzaSyAn7SdXMTilyBDC8QP7PiZR6ZNgCtZU0hI"; // Provided by environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            try {
+                const response = await fetch(apiUrl, { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify(payload) 
+                });
+                if (!response.ok) {
+                    if (response.status === 429 && retries < maxRetries) {
+                        const delay = initialDelay * Math.pow(2, retries);
+                        console.warn(`Rate limit exceeded. Retrying in ${delay / 1000}s...`);
+                        await new Promise(res => setTimeout(res, delay));
+                        return callGeminiAPI(payload, retries + 1);
+                    }
+                    throw new Error(`API request failed: ${response.status}`);
+                }
+                const result = await response.json();
+                if (result.candidates?.[0]?.content?.parts?.[0]) {
+                    return result.candidates[0].content.parts[0].text;
+                }
+                throw new Error("Invalid API response format.");
+            } catch (error) {
+                console.error("API call error:", error);
+                throw error;
+            }
+        }
+        
+        // This function will fetch a real audio blob and play it.
+        async function speak(text) {
+            const voiceMap = {
+                'en-US': 'Kore',
+                'hi-IN': 'Puck',
+                'es-ES': 'Zephyr',
+                'fr-FR': 'Orus',
+                'de-DE': 'Charon',
+                'ja-JP': 'Fenrir'
+            };
+            const voiceName = voiceMap[currentLanguage] || 'Kore';
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: voiceName }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) {
+                    throw new Error(`TTS API request failed: ${response.status}`);
+                }
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType) {
+                    const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    const audio = new Audio(audioUrl);
+                    audio.play();
+                } else {
+                    throw new Error("Invalid TTS API response.");
+                }
+            } catch (error) {
+                console.error("TTS call error:", error);
+                // Fallback to browser's built-in speech synthesis
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = currentLanguage;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcmData, sampleRate) {
+            const buffer = new ArrayBuffer(44 + pcmData.byteLength);
+            const view = new DataView(buffer);
+
+            writeString(view, 0, 'RIFF'); // RIFF identifier
+            view.setUint32(4, 36 + pcmData.byteLength, true); // file length
+            writeString(view, 8, 'WAVE'); // RIFF type
+            writeString(view, 12, 'fmt '); // format chunk identifier
+            view.setUint32(16, 16, true); // format chunk length
+            view.setUint16(20, 1, true); // sample format (1 = PCM)
+            view.setUint16(22, 1, true); // mono
+            view.setUint32(24, sampleRate, true); // sample rate
+            view.setUint32(28, sampleRate * 2, true); // byte rate
+            view.setUint16(32, 2, true); // block align
+            view.setUint16(34, 16, true); // bits per sample
+            writeString(view, 36, 'data'); // data chunk identifier
+            view.setUint32(40, pcmData.byteLength, true); // data chunk length
+            
+            const dataView = new Int16Array(buffer, 44);
+            dataView.set(pcmData);
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+        
+        async function getWellnessSuggestionsFromGemini(symptoms) {
+            statusEl.textContent = 'Thinking...';
+            loader.classList.remove('hidden');
+            micButton.disabled = true;
+            submitSymptomsBtn.disabled = true;
+            
+            const langMap = { 'en-US': 'English', 'hi-IN': 'Hindi', 'es-ES': 'Spanish', 'fr-FR': 'French', 'de-DE': 'German', 'ja-JP': 'Japanese' };
+            const lang = langMap[currentLanguage] || 'English';
+            
+            const schema = {
+                type: "ARRAY",
+                items: {
+                    type: "OBJECT",
+                    properties: {
+                        "name": { "type": "STRING" },
+                        "type": { "type": "STRING", "enum": ["Drink", "Fruit", "Vegetable"] },
+                        "ingredients": { "type": "ARRAY", "items": { "type": "STRING" } },
+                        "reason": { "type": "STRING" }
+                    },
+                    required: ["name", "type", "reason"]
+                }
+            };
+
+            let prompt = `User symptoms: "${symptoms}". Suggest at least three beneficial drinks, five beneficial fruits, and five beneficial vegetables. For all suggestions, provide a name, its type ('Drink', 'Fruit', or 'Vegetable'), and a brief reason why it's beneficial. For drinks, also list their key ingredients. Respond in ${lang}.`;
+            
+            const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema } };
+
+            try {
+                const jsonText = await callGeminiAPI(payload);
+                const data = JSON.parse(jsonText);
+                if (data && data.length > 0) { 
+                    lastSuggestions = data;
+                    displaySuggestions(data, true);
+                    
+                    let summaryText = '';
+                    const drinks = data.filter(s => s.type.toLowerCase() === 'drink');
+                    const fruits = data.filter(s => s.type.toLowerCase() === 'fruit' || s.type.toLowerCase() === 'फल');
+                    const vegetables = data.filter(s => s.type.toLowerCase() === 'vegetable' || s.type.toLowerCase() === 'सब्ज़ी');
+                    
+                    if (currentLanguage === 'hi-IN') {
+                        summaryText += `यहाँ आपके लक्षणों के आधार पर कुछ सुझाव दिए गए हैं। पीने के लिए: `;
+                        drinks.forEach(d => {
+                            summaryText += `${d.name} क्योंकि ${d.reason}. `;
+                        });
+                        summaryText += `फलों के लिए: `;
+                        fruits.forEach(f => {
+                            summaryText += `${f.name} क्योंकि ${f.reason}. `;
+                        });
+                        summaryText += `और सब्जियों के लिए: `;
+                        vegetables.forEach(v => {
+                            summaryText += `${v.name} क्योंकि ${v.reason}. `;
+                        });
+                    } else {
+                        summaryText += `Based on your symptoms, here are some suggestions. For a drink: `;
+                        drinks.forEach(d => {
+                            summaryText += `${d.name} because ${d.reason}. `;
+                        });
+                        summaryText += `For fruits: `;
+                        fruits.forEach(f => {
+                            summaryText += `${f.name} because ${f.reason}. `;
+                        });
+                        summaryText += `And for vegetables: `;
+                        vegetables.forEach(v => {
+                            summaryText += `${v.name} because ${v.reason}. `;
+                        });
+                    }
+                    speak(summaryText);
+                    
+                } else {
+                    const errorMsg = "Sorry, I couldn't generate a valid response. Please try again.";
+                    resultEl.innerHTML = `<p class="text-red-500 text-center font-bold">${errorMsg}</p>`;
+                    statusEl.textContent = 'Suggestions not found.';
+                    speak(errorMsg);
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                const errorMsg = "Sorry, I had trouble with that request.";
+                resultEl.innerHTML = `<p class="text-red-500 text-center font-bold">${errorMsg}</p>`;
+                statusEl.textContent = 'Error during request.';
+                speak(errorMsg);
+            } finally {
+                loader.classList.add('hidden');
+                micButton.disabled = false;
+                submitSymptomsBtn.disabled = false;
+            }
+        }
+        
+        function getGeneralSuggestionsForShopping() {
+             // This is hardcoded for the prototype to avoid multiple API calls on every load.
+             const data = [
+                { "name": "Immune Booster Juice", "type": "Drink", "ingredients": ["Orange", "Ginger", "Carrot"], "reason": "Boosts your immune system with Vitamin C and anti-inflammatory ginger." },
+                { "name": "Green Detox Smoothie", "type": "Drink", "ingredients": ["Spinach", "Kale", "Apple", "Lemon"], "reason": "Cleanses your body with leafy greens and antioxidants." },
+                { "name": "Apple", "type": "Fruit", "reason": "Rich in fiber and antioxidants." },
+                { "name": "Banana", "type": "Fruit", "reason": "A great source of potassium and energy." },
+                { "name": "Orange", "type": "Fruit", "reason": "Packed with Vitamin C for immunity." },
+                { "name": "Grapes", "type": "Fruit", "reason": "Contains powerful antioxidants." },
+                { "name": "Spinach", "type": "Vegetable", "reason": "A great source of iron and vitamins." },
+                { "name": "Carrot", "type": "Vegetable", "reason": "High in beta-carotene for eye health." },
+                { "name": "Broccoli", "type": "Vegetable", "reason": "A superfood with a lot of vitamins." },
+                { "name": "Kale", "type": "Vegetable", "reason": "A leafy green full of nutrients." }
+            ];
+            displaySuggestions(data, false);
+        }
+        
+        function displaySuggestions(suggestions, isPersonalized) {
+            resultEl.innerHTML = ''; // Clear previous results
+            
+            const drinks = suggestions.filter(s => s.type.toLowerCase() === 'drink');
+            const fruits = suggestions.filter(s => s.type.toLowerCase() === 'fruit' || s.type.toLowerCase() === 'फल');
+            const vegetables = suggestions.filter(s => s.type.toLowerCase() === 'vegetable' || s.type.toLowerCase() === 'सब्ज़ी');
+            
+            let html = '';
+            
+            if (isPersonalized) {
+                 html += `<div class="text-center mt-4">
+                    <p class="font-bold text-gray-700">Here are some suggestions for you:</p>
+                </div>`;
+            }
+
+            // Render Drinks
+            if (drinks.length > 0) {
+                html += `<h2 class="font-bold text-lg text-gray-800 mt-4">${isPersonalized ? 'Your Suggested Drink' : 'Drinks to Browse'}</h2><div class="${isPersonalized ? '' : 'carousel-container'} fade-in">`;
+                drinks.forEach((d, index) => {
+                    const placeholderText = encodeURIComponent(d.name);
+                    const imageUrl = `https://placehold.co/${isPersonalized ? '400x200' : '150x100'}/A7F3D0/1F2937?text=${placeholderText}`;
+                    const itemId = `${isPersonalized ? '' : 'browse-'}drink-${index}`;
+                    html += `
+                        <div class="${isPersonalized ? '' : 'suggestion-card'}">
+                            <img src="${imageUrl}" alt="${d.name}" class="w-full h-${isPersonalized ? '32' : '24'} object-cover rounded-xl mb-2">
+                            <div class="flex-grow">
+                                <p class="font-bold text-sm text-gray-500">${d.type}</p>
+                                <p class="font-bold text-lg text-gray-800">${d.name}</p>
+                                <p class="mt-1 text-gray-600 text-sm">${d.reason}</p>
+                                <p class="mt-3 font-semibold text-sm text-gray-700">Key Ingredients:</p>
+                                <ul class="list-disc list-inside text-gray-600 text-sm space-y-1 mt-1">
+                                    ${d.ingredients.map(item => `<li>${item}</li>`).join('')}
+                                </ul>
+                            </div>
+                            <button class="add-to-cart-btn mt-4 w-full bg-green-500 text-white font-bold py-2 rounded-xl text-sm hover:bg-green-600 transition-colors" data-id="${itemId}" data-item='${JSON.stringify({name: d.name, type: d.type, ingredients: d.ingredients})}'>Add to Cart</button>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            // Render Fruits
+            if (fruits.length > 0) {
+                html += `<h2 class="font-bold text-lg text-gray-800 mt-4">${isPersonalized ? 'Your Suggested Fruits' : 'Fruits to Browse'}</h2><div class="${isPersonalized ? '' : 'carousel-container'} fade-in">`;
+                fruits.forEach((f, index) => {
+                    const placeholderText = encodeURIComponent(f.name);
+                    const imageUrl = `https://placehold.co/150x100/FDE68A/1F2937?text=${placeholderText}`;
+                    const itemId = `${isPersonalized ? '' : 'browse-'}fruit-${index}`;
+                    html += `
+                        <div class="${isPersonalized ? '' : 'suggestion-card'}">
+                            <img src="${imageUrl}" alt="${f.name}" class="w-full h-${isPersonalized ? '32' : '24'} object-cover rounded-xl mb-2">
+                            <div class="flex-grow">
+                                <p class="font-bold text-sm text-gray-500">${f.type}</p>
+                                <p class="font-bold text-lg text-gray-800">${f.name}</p>
+                                <p class="mt-1 text-gray-600 text-sm">${f.reason}</p>
+                            </div>
+                            <button class="add-to-cart-btn mt-4 w-full bg-green-500 text-white font-bold py-2 rounded-xl text-sm hover:bg-green-600 transition-colors" data-id="${itemId}" data-item='${JSON.stringify({name: f.name, type: f.type})}'>Add to Cart</button>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            // Render Vegetables
+            if (vegetables.length > 0) {
+                html += `<h2 class="font-bold text-lg text-gray-800 mt-4">${isPersonalized ? 'Your Suggested Vegetables' : 'Vegetables to Browse'}</h2><div class="${isPersonalized ? '' : 'carousel-container'} fade-in">`;
+                vegetables.forEach((v, index) => {
+                    const placeholderText = encodeURIComponent(v.name);
+                    const imageUrl = `https://placehold.co/150x100/BFDBFE/1F2937?text=${placeholderText}`;
+                    const itemId = `${isPersonalized ? '' : 'browse-'}vegetable-${index}`;
+                    html += `
+                        <div class="${isPersonalized ? '' : 'suggestion-card'}">
+                            <img src="${imageUrl}" alt="${v.name}" class="w-full h-${isPersonalized ? '32' : '24'} object-cover rounded-xl mb-2">
+                            <div class="flex-grow">
+                                <p class="font-bold text-sm text-gray-500">${v.type}</p>
+                                <p class="font-bold text-lg text-gray-800">${v.name}</p>
+                                <p class="mt-1 text-gray-600 text-sm">${v.reason}</p>
+                            </div>
+                            <button class="add-to-cart-btn mt-4 w-full bg-green-500 text-white font-bold py-2 rounded-xl text-sm hover:bg-green-600 transition-colors" data-id="${itemId}" data-item='${JSON.stringify({name: v.name, type: v.type})}'>Add to Cart</button>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            resultEl.innerHTML = html;
+            
+            document.querySelectorAll('.add-to-cart-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    const item = JSON.parse(e.target.dataset.item);
+                    addToCart(id, item);
+                });
+            });
+        }
+
+        function addToCart(id, item) {
+            cart.set(id, item);
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const count = cart.size;
+            cartCount.textContent = count;
+            if (count > 0) {
+                cartCount.classList.remove('hidden');
+                checkoutButton.disabled = false;
+            } else {
+                cartCount.classList.add('hidden');
+                checkoutButton.disabled = true;
+            }
+        }
+
+        function renderCartItems() {
+            cartItemsList.innerHTML = '';
+            if (cart.size === 0) {
+                emptyCartMessage.classList.remove('hidden');
+                cartItemsList.classList.add('hidden');
+            } else {
+                emptyCartMessage.classList.add('hidden');
+                cartItemsList.classList.remove('hidden');
+                cart.forEach(item => {
+                    const li = document.createElement('li');
+                    li.textContent = `${item.name} (${item.type})`;
+                    cartItemsList.appendChild(li);
+                });
+            }
+        }
+
+        // --- Event Listeners for Cart and Checkout ---
+        cartButton.addEventListener('click', () => {
+            renderCartItems();
+            cartModal.classList.remove('hidden');
+        });
+
+        closeCartBtn.addEventListener('click', () => {
+            cartModal.classList.add('hidden');
+        });
+
+        checkoutButton.addEventListener('click', () => {
+            cartModal.classList.add('hidden');
+            paymentModal.classList.remove('hidden');
+        });
+
+        confirmPaymentBtn.addEventListener('click', () => {
+            paymentModal.classList.add('hidden');
+            startDeliverySimulation();
+        });
+
+
+        // --- Delivery Simulation ---
+        function startDeliverySimulation() {
+            let allItems = new Set();
+            cart.forEach(item => {
+                if (item.type.toLowerCase() === 'drink') {
+                    item.ingredients.forEach(i => allItems.add(i));
+                } else {
+                    allItems.add(item.name);
+                }
+            });
+
+            const modalContent = deliveryModal.querySelector('div');
+            modalContent.innerHTML = `
+                <h2 class="text-2xl font-bold text-center text-gray-800">Your Wellness Package</h2>
+                <div class="bg-gray-50 p-3 rounded-lg max-h-40 overflow-y-auto">
+                    <p class="font-semibold text-gray-700">Items for delivery:</p>
+                    <ul class="list-disc list-inside text-gray-600 mt-2">${[...allItems].map(i => `<li>${i}</li>`).join('')}</ul>
+                </div>
+                <div class="space-y-2">
+                    <label for="address" class="font-semibold text-gray-700">Address:</label>
+                    <input type="text" id="address" class="w-full p-2 border border-gray-300 rounded-lg" value="Ghaziabad, Uttar Pradesh, India">
+                </div>
+                <div class="flex space-x-3">
+                    <button id="closeDeliveryModalBtn" class="w-full bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-lg hover:bg-gray-300">Close</button>
+                    <button id="trackOrderBtn" class="w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600">Track Order</button>
+                </div>
+            `;
+            deliveryModal.classList.remove('hidden');
+
+            document.getElementById('trackOrderBtn').onclick = () => {
+                startTrackingSimulation();
+            };
+            document.getElementById('closeDeliveryModalBtn').onclick = () => deliveryModal.classList.add('hidden');
+        }
+
+        function startTrackingSimulation() {
+            const modalContent = deliveryModal.querySelector('div');
+            const statuses = {
+                'en-US': ["Order Confirmed!", "Preparing items...", "Out for delivery...", "Delivered!"],
+                'hi-IN': ["आदेश की पुष्टि हुई!", "वस्तुएं तैयार हो रही हैं...", "वितरण के लिए बाहर...", "पहुंचा दिया गया!"]
+            };
+            const icons = ['✅', '📦', '🚚', '🏠'];
+            let currentStatusIndex = 0;
+
+            const updateModal = () => {
+                modalContent.innerHTML = `
+                    <h2 class="text-2xl font-bold text-center text-gray-800">Order Tracking</h2>
+                    <div class="flex flex-col items-center justify-center text-center space-y-4 py-8">
+                        <div class="text-6xl fade-in">${icons[currentStatusIndex]}</div>
+                        <p class="text-lg font-medium text-gray-700 fade-in">${statuses[currentLanguage][currentStatusIndex]}</p>
+                        <div class="w-full bg-gray-200 rounded-full h-2.5">
+                            <div class="bg-green-500 h-2.5 rounded-full transition-all duration-1000 ease-in-out" style="width:${(currentStatusIndex + 1) * 25}%"></div>
+                        </div>
+                    </div>`;
+                speak(statuses[currentLanguage][currentStatusIndex]);
+                currentStatusIndex++;
+                if (currentStatusIndex < statuses[currentLanguage].length) {
+                    setTimeout(updateModal, 2500);
+                } else {
+                    setTimeout(() => {
+                        deliveryModal.classList.add('hidden');
+                        cart.clear();
+                        updateCartUI();
+                    }, 2000);
+                }
+            };
+            
+            updateModal();
+        }
+    </script>
+</body>
+</html>
